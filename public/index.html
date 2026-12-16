@@ -6,7 +6,7 @@
   <title>旅途手账 · TripJournal — 共享旅游行程规划</title>
   <meta name="description" content="清新旅行手账风的多人协作旅游规划网页，按天记录行程、交通、美食与住宿，分享链接即可共同查看和编辑。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23D96B43'/%3E%3Cpath d='M16 34l32-14-10 30-8-11-14-5z' fill='%23FFFBF5'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
 </head>
 <body>
   <!-- Top Sticky Header -->
@@ -40,6 +40,10 @@
 
         <button class="author-pill" id="authorBtn" type="button" title="设置你的旅伴昵称">
           <span id="authorNameLabel">旅伴</span>
+        </button>
+
+        <button class="btn btn-secondary btn-xs" id="textImportBtn" type="button" title="粘贴文字一键导入行程">
+          <span>导入</span>
         </button>
 
         <button class="btn btn-primary btn-xs" id="shareBtn" type="button">
@@ -447,13 +451,67 @@ create policy "Allow public delete trips" on public.trips for delete using (true
     </div>
   </div>
 
+  <!-- MODAL 6: Text Quick Import -->
+  <div class="modal-backdrop hidden" id="textImportModal" role="dialog" aria-modal="true" aria-labelledby="textImportModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="textImportModalTitle">文字快速导入行程</h2>
+        <button class="modal-close" type="button" data-close-modal="textImportModal" aria-label="关闭">&times;</button>
+      </div>
+      <form id="textImportForm" class="modal-form">
+        <div class="import-tip-row">
+          <span class="import-tip-text">直接粘贴聊天记录或攻略文字，每行一条，自动识别时间、交通、费用和分类。</span>
+          <button class="btn-text-accent" id="fillImportSampleBtn" type="button">填入示例</button>
+        </div>
+
+        <label class="field">
+          <span>粘贴行程文字 <em>*</em></span>
+          <textarea
+            id="textImportInput"
+            rows="7"
+            placeholder="例如：&#10;Day 2 12/31 澳门一日游&#10;09:00 拱北口岸过关&#10;10:30-12:00 大三巴牌坊 &amp; 恋爱巷&#10;12:30 官也街吃猪扒包、蛋挞 ¥80&#10;16:00 威尼斯人拍照（打车）"
+            required
+          ></textarea>
+        </label>
+
+        <div class="form-row form-row-2">
+          <label class="field">
+            <span>导入方式</span>
+            <select id="textImportModeSelect">
+              <option value="day">追加到当前行程的某一天</option>
+              <option value="merge">按天自动识别并加入当前行程</option>
+              <option value="new">新建一份独立的旅行手账</option>
+            </select>
+          </label>
+          <label class="field" id="textImportTargetDayWrap">
+            <span>目标日期</span>
+            <select id="textImportTargetDaySelect"></select>
+          </label>
+          <label class="field hidden" id="textImportNewTitleWrap">
+            <span>新行程标题</span>
+            <input type="text" id="textImportNewTitleInput" placeholder="例如：澳门两日漫游" maxlength="60" />
+          </label>
+        </div>
+
+        <div class="import-preview-box" id="textImportPreview">
+          <div class="import-preview-empty">输入或粘贴行程文字后，这里会实时显示解析预览</div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="textImportModal">取消</button>
+          <button class="btn btn-primary" id="textImportSubmitBtn" type="submit" disabled>确认导入</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Custom Date & Time Picker Popovers (works reliably in all browsers & WebViews) -->
   <div class="picker-popover hidden" id="datePickerPopover" role="dialog" aria-label="选择日期"></div>
   <div class="picker-popover picker-popover-time hidden" id="timePickerPopover" role="dialog" aria-label="选择时间"></div>
 
-  <script src="./config.js?v=8"></script>
-  <script src="./default-data.js?v=8"></script>
-  <script src="./storage.js?v=8"></script>
-  <script src="./app.js?v=8"></script>
+  <script src="./config.js?v=9"></script>
+  <script src="./default-data.js?v=9"></script>
+  <script src="./storage.js?v=9"></script>
+  <script src="./app.js?v=9"></script>
 </body>
 </html>

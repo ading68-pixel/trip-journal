@@ -382,6 +382,9 @@
     const trip = getActiveTrip();
     $('tripSwitcherLabel').textContent = trip ? trip.title : '暂无行程';
     $('authorNameLabel').textContent = state.authorName;
+    if ($('textImportBtn')) {
+      $('textImportBtn').classList.toggle('hidden', state.readOnly);
+    }
 
     const readonlyBanner = $('readonlyBanner');
     if (state.readOnly) {
@@ -1157,6 +1160,455 @@
     }
   }
 
+  // ---------- Text Quick Import ----------
+  const CN_DAY_NUMS = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+
+  function resolveShortDate(month, day, baseDateStr) {
+    const m = Number(month);
+    const d = Number(day);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+    let year = new Date().getFullYear();
+    if (baseDateStr && /^\d{4}-\d{2}-\d{2}$/.test(baseDateStr)) {
+      const [by, bm] = baseDateStr.split('-').map(Number);
+      year = by;
+      if (bm >= 11 && m <= 2) year = by + 1;
+    }
+    return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function detectCategoryFromText(text) {
+    const s = String(text || '');
+    if (/酒店|民宿|入住|退房|宾馆|青旅|寄存行李|行李寄存/.test(s)) return 'stay';
+    if (/早饭|早餐|午饭|午餐|晚饭|晚餐|夜宵|餐厅|美食|火锅|奶茶|咖啡|小吃|蛋挞|猪扒包|茶餐厅|烧烤|烤肉|海鲜|面馆|探店|吃/.test(s)) return 'food';
+    if (/机场|航班|飞机|高铁|动车|火车|地铁|公交|打车|顺风车|出租车|滴滴|过关|口岸|码头|坐船|轮渡|天星小轮|大巴|出发|返程|回程|转车|站/.test(s)) return 'transport';
+    if (/逛街|购物|扫货|拍照|演出|温泉|游船|摩天轮|落日飞车|手作|体验|游乐|迪士尼|长隆|海洋公园/.test(s)) return 'activity';
+    return 'sight';
+  }
+
+  function parseDayHeaderLine(line, baseDateStr) {
+    const cleaned = line.replace(/^#+\s*/, '').replace(/^【(.*)】$/, '$1').trim();
+    if (!cleaned) return null;
+
+    // Pattern 1: Day 1 / D1 / 第1天 / 第一天
+    let m = cleaned.match(/^(?:day|d)\s*(\d{1,2})(?:[\s:：·\-—]+(.*))?$/i);
+    if (!m) {
+      m = cleaned.match(/^第\s*(\d{1,2}|[一二三四五六七八九十])\s*天(?:[\s:：·\-—]+(.*))?$/);
+    }
+    if (m) {
+      const rawNum = m[1];
+      const dayNumber = /^\d+$/.test(rawNum) ? Number(rawNum) : CN_DAY_NUMS[rawNum] || null;
+      let rest = (m[2] || '').trim();
+      let date = '';
+
+      const fullDate = rest.match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?/);
+      if (fullDate) {
+        date = normalizeDateString(`${fullDate[1]}-${fullDate[2]}-${fullDate[3]}`);
+        rest = rest.replace(fullDate[0], '').trim();
+      } else {
+        const shortDate = rest.match(/(?:^|\s)(\d{1,2})[/.月](\d{1,2})日?(?:\s|$)/);
+        if (shortDate) {
+          date = resolveShortDate(shortDate[1], shortDate[2], baseDateStr);
+          rest = rest.replace(shortDate[0], ' ').trim();
+        }
+      }
+      rest = rest.replace(/^[:：·\-—\s]+/, '').trim();
+      return {
+        dayNumber,
+        date,
+        title: rest || (dayNumber ? `第 ${dayNumber} 天` : '行程日程')
+      };
+    }
+
+    // Pattern 2: Standalone date header like "2026-12-31 澳门一日游" or "12月31日 澳门"
+    const fullDateOnly = cleaned.match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?(?:[\s:：·\-—]+(.*))?$/);
+    if (fullDateOnly) {
+      const date = normalizeDateString(`${fullDateOnly[1]}-${fullDateOnly[2]}-${fullDateOnly[3]}`);
+      const rest = (fullDateOnly[4] || '').trim();
+      if (date && !/^\d{1,2}:\d{2}/.test(rest)) {
+        return { dayNumber: null, date, title: rest || formatDateShort(date) };
+      }
+    }
+
+    const cnDateOnly = cleaned.match(/^(\d{1,2})月(\d{1,2})日(?:[\s:：·\-—]+(.*))?$/);
+    if (cnDateOnly) {
+      const date = resolveShortDate(cnDateOnly[1], cnDateOnly[2], baseDateStr);
+      const rest = (cnDateOnly[3] || '').trim();
+      if (date && !/^\d{1,2}:\d{2}/.test(rest)) {
+        return { dayNumber: null, date, title: rest || formatDateShort(date) };
+      }
+    }
+
+    return null;
+  }
+
+  function parseSingleStopLine(rawLine, prevTime) {
+    let line = rawLine.trim().replace(/^[-*•·▪︎✅📌👉]\s*/, '').replace(/^\d+[.、)）]\s+/, '').trim();
+    if (!line) return null;
+
+    let time = '';
+    let endTime = '';
+
+    // 1. Time range: 08:30-10:00 / 8:30~10:00 / 8:30到10:00 / 8点半-10点
+    const rangeMatch = line.match(
+      /^(\d{1,2})[:：](\d{2})\s*[-~～—–到至]\s*(\d{1,2})[:：](\d{2})(?:[\s,，:：]+)?(.*)$/
+    );
+    if (rangeMatch) {
+      time = normalizeTimeString(`${rangeMatch[1]}:${rangeMatch[2]}`);
+      endTime = normalizeTimeString(`${rangeMatch[3]}:${rangeMatch[4]}`);
+      line = (rangeMatch[5] || '').trim();
+    } else {
+      // 2. Single HH:MM
+      const singleMatch = line.match(/^(\d{1,2})[:：](\d{2})(?:[\s,，:：]+)?(.*)$/);
+      if (singleMatch) {
+        time = normalizeTimeString(`${singleMatch[1]}:${singleMatch[2]}`);
+        line = (singleMatch[3] || '').trim();
+      } else {
+        // 3. Chinese clock like "9点半" or "14点30" or "9点"
+        const cnTime = line.match(/^(\d{1,2})点(半|\d{1,2}分?)?(?:[\s,，:：]+)?(.*)$/);
+        if (cnTime) {
+          const hh = Number(cnTime[1]);
+          let mm = 0;
+          if (cnTime[2] === '半') mm = 30;
+          else if (cnTime[2]) mm = Number(cnTime[2].replace('分', ''));
+          if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            time = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+            line = (cnTime[3] || '').trim();
+          }
+        } else {
+          // 4. Period keywords: 上午 / 中午 / 下午 / 傍晚 / 晚上
+          const periodMap = {
+            清晨: '08:00',
+            早上: '08:30',
+            上午: '09:30',
+            中午: '12:00',
+            下午: '14:30',
+            傍晚: '17:30',
+            晚上: '19:30',
+            晚间: '20:00'
+          };
+          const pMatch = line.match(/^(清晨|早上|上午|中午|下午|傍晚|晚上|晚间)(?:[\s,，:：]+)?(.*)$/);
+          if (pMatch) {
+            time = periodMap[pMatch[1]];
+            line = (pMatch[2] || '').trim();
+          }
+        }
+      }
+    }
+
+    if (!line) return null;
+
+    // Extract inline notes: 备注：... / 贴士：...
+    let notes = '';
+    const notesMatch = line.match(/(?:^|\s|[,，;；])(?:备注|贴士|说明|tips?)[:：]\s*(.+)$/i);
+    if (notesMatch) {
+      notes = notesMatch[1].trim();
+      line = line.slice(0, notesMatch.index).trim();
+    }
+
+    // Extract inline location: 地址：... / 地点：...
+    let location = '';
+    const locMatch = line.match(/(?:^|\s|[,，;；])(?:地址|地点)[:：]\s*([^,，;；]+)$/);
+    if (locMatch) {
+      location = locMatch[1].trim();
+      line = line.slice(0, locMatch.index).trim();
+    }
+
+    // Extract cost: ¥48 / ￥120 / 48元 / 80块 / 人均80
+    let cost = 0;
+    const costMatch =
+      line.match(/[¥￥]\s*(\d+(?:\.\d+)?)/) ||
+      line.match(/(?:人均|约|门票|费用)?\s*(\d+)\s*(?:元|块|rmb|hkd|mop)/i);
+    if (costMatch) {
+      cost = Math.round(Number(costMatch[1]) || 0);
+      line = line.replace(costMatch[0], ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    // Extract transport in parentheses or trailing keyword
+    let transport = '';
+    const parenTransport = line.match(/[（(]([^）)]*(?:顺风车|打车|出租车|滴滴|地铁|高铁|动车|飞机|航班|公交|大巴|轮渡|天星小轮|坐船|船|步行|自驾)[^）)]*)[）)]/);
+    if (parenTransport) {
+      transport = parenTransport[1].trim();
+      line = line.replace(parenTransport[0], ' ').replace(/\s+/g, ' ').trim();
+    } else {
+      const explicitTrans = line.match(/(?:^|\s|[,，;；])交通[:：]\s*([^,，;；]+)$/);
+      if (explicitTrans) {
+        transport = explicitTrans[1].trim();
+        line = line.slice(0, explicitTrans.index).trim();
+      }
+    }
+
+    const title = line.replace(/^[:：\-—·\s]+|[,，;；\s]+$/g, '').trim();
+    if (!title) return null;
+
+    if (!time) {
+      if (prevTime && prevTime.includes(':')) {
+        const [ph, pm] = prevTime.split(':').map(Number);
+        const nextH = Math.min(23, (Number.isNaN(ph) ? 9 : ph) + 1);
+        time = `${String(nextH).padStart(2, '0')}:${String(Number.isNaN(pm) ? 0 : pm).padStart(2, '0')}`;
+      } else {
+        time = '09:30';
+      }
+    }
+
+    return {
+      id: uid('stop'),
+      time,
+      endTime,
+      duration: '',
+      category: detectCategoryFromText(`${title} ${transport}`),
+      title,
+      status: 'planned',
+      location,
+      cost,
+      transport,
+      detail: '',
+      notes
+    };
+  }
+
+  function parseItineraryText(rawText, baseDateStr) {
+    const lines = String(rawText || '').split(/\r?\n/);
+    const days = [];
+    let currentDay = null;
+    let hasExplicitDays = false;
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+
+      const dayHeader = parseDayHeaderLine(line, baseDateStr);
+      if (dayHeader) {
+        hasExplicitDays = true;
+        currentDay = {
+          dayNumber: dayHeader.dayNumber,
+          date: dayHeader.date,
+          title: dayHeader.title,
+          items: []
+        };
+        days.push(currentDay);
+        continue;
+      }
+
+      // Attach follow-up metadata lines ("备注：...", "交通：...", "地址：...") to previous stop
+      if (currentDay && currentDay.items.length > 0) {
+        const attachNote = line.match(/^(?:备注|贴士|说明)[:：]\s*(.+)$/);
+        if (attachNote) {
+          const prev = currentDay.items[currentDay.items.length - 1];
+          prev.notes = prev.notes ? `${prev.notes}\n${attachNote[1].trim()}` : attachNote[1].trim();
+          continue;
+        }
+        const attachLoc = line.match(/^(?:地址|地点)[:：]\s*(.+)$/);
+        if (attachLoc) {
+          currentDay.items[currentDay.items.length - 1].location = attachLoc[1].trim();
+          continue;
+        }
+        const attachTrans = line.match(/^交通[:：]\s*(.+)$/);
+        if (attachTrans) {
+          currentDay.items[currentDay.items.length - 1].transport = attachTrans[1].trim();
+          continue;
+        }
+      }
+
+      if (!currentDay) {
+        currentDay = { dayNumber: null, date: '', title: '导入行程', items: [] };
+        days.push(currentDay);
+      }
+
+      const prevTime = currentDay.items.length > 0 ? currentDay.items[currentDay.items.length - 1].time : '';
+      const stop = parseSingleStopLine(line, prevTime);
+      if (stop) {
+        currentDay.items.push(stop);
+      }
+    }
+
+    const nonEmptyDays = days.filter((d) => d.items.length > 0 || (hasExplicitDays && d.title));
+    const totalItems = nonEmptyDays.reduce((sum, d) => sum + d.items.length, 0);
+    return { days: nonEmptyDays, totalItems, hasExplicitDays };
+  }
+
+  function updateTextImportModeUi() {
+    const mode = $('textImportModeSelect').value;
+    $('textImportTargetDayWrap').classList.toggle('hidden', mode !== 'day');
+    $('textImportNewTitleWrap').classList.toggle('hidden', mode !== 'new');
+  }
+
+  function renderTextImportPreview() {
+    const trip = getActiveTrip();
+    const raw = $('textImportInput').value;
+    const parsed = parseItineraryText(raw, trip?.startDate || '');
+    const previewEl = $('textImportPreview');
+    const submitBtn = $('textImportSubmitBtn');
+
+    if (parsed.totalItems === 0) {
+      previewEl.innerHTML = '<div class="import-preview-empty">输入或粘贴行程文字后，这里会实时显示解析预览</div>';
+      submitBtn.disabled = true;
+      return;
+    }
+
+    // Auto-switch to "merge" if user pasted multiple explicit days while still on default "day"
+    if (parsed.hasExplicitDays && parsed.days.length > 1 && $('textImportModeSelect').dataset.userChanged !== '1') {
+      $('textImportModeSelect').value = 'merge';
+      updateTextImportModeUi();
+    }
+
+    submitBtn.disabled = false;
+    const summaryText = `已识别 ${parsed.days.length} 天 · 共 ${parsed.totalItems} 条行程`;
+    const daysHtml = parsed.days
+      .map((d, idx) => {
+        const dayLabel = d.dayNumber ? `D${d.dayNumber} · ${d.title}` : d.title || `第 ${idx + 1} 天`;
+        const dateTag = d.date ? ` (${formatDateCompact(d.date)})` : '';
+        const itemsHtml = d.items
+          .map((item) => {
+            const cat = CATEGORIES[item.category] || CATEGORIES.other;
+            const timeStr = item.endTime ? `${item.time}-${item.endTime}` : item.time;
+            const extras = [item.transport, item.location, item.cost > 0 ? `¥${item.cost}` : '']
+              .filter(Boolean)
+              .join(' · ');
+            return `
+              <div class="import-preview-item">
+                <span class="import-preview-time">${escapeHtml(timeStr)}</span>
+                <span class="cat-badge ${cat.cls}">${escapeHtml(cat.label)}</span>
+                <span>${escapeHtml(item.title)}</span>
+                ${extras ? `<span class="import-preview-meta">${escapeHtml(extras)}</span>` : ''}
+              </div>
+            `;
+          })
+          .join('');
+        return `
+          <div class="import-preview-day">
+            <div class="import-preview-day-title">${escapeHtml(dayLabel + dateTag)}</div>
+            ${itemsHtml}
+          </div>
+        `;
+      })
+      .join('');
+
+    previewEl.innerHTML = `<div class="import-preview-summary">${escapeHtml(summaryText)}</div>${daysHtml}`;
+  }
+
+  function openTextImportModal() {
+    const trip = getActiveTrip();
+    const select = $('textImportTargetDaySelect');
+    const days = (trip && trip.days) || [];
+
+    select.innerHTML = days
+      .map((d, idx) => {
+        const dt = d.date ? ` (${formatDateCompact(d.date)})` : '';
+        return `<option value="${escapeHtml(d.id)}">D${idx + 1}${escapeHtml(dt)} · ${escapeHtml(d.title || `第${idx + 1}天`)}</option>`;
+      })
+      .join('');
+
+    if (state.activeDayId !== 'all' && days.some((d) => d.id === state.activeDayId)) {
+      select.value = state.activeDayId;
+    } else if (days.length > 0) {
+      select.value = days[0].id;
+    }
+
+    $('textImportInput').value = '';
+    $('textImportNewTitleInput').value = '';
+    $('textImportModeSelect').value = days.length > 0 ? 'day' : 'new';
+    $('textImportModeSelect').dataset.userChanged = '0';
+    updateTextImportModeUi();
+    renderTextImportPreview();
+    openModal('textImportModal');
+    setTimeout(() => $('textImportInput').focus(), 40);
+  }
+
+  async function handleTextImportSubmit(e) {
+    e.preventDefault();
+    const trip = getActiveTrip();
+    const raw = $('textImportInput').value;
+    const parsed = parseItineraryText(raw, trip?.startDate || '');
+    if (parsed.totalItems === 0) {
+      showToast('没有识别到可导入的行程，请检查输入内容');
+      return;
+    }
+
+    const mode = $('textImportModeSelect').value;
+
+    if (mode === 'new' || !trip) {
+      const customTitle = $('textImportNewTitleInput').value.trim();
+      const firstDate = parsed.days.find((d) => d.date)?.date || '';
+      const lastDate = [...parsed.days].reverse().find((d) => d.date)?.date || firstDate;
+      const newTrip = {
+        id: uid('trip'),
+        title: customTitle || parsed.days[0]?.title || '导入的新行程',
+        destination: '',
+        startDate: firstDate,
+        endDate: lastDate,
+        subtitle: '',
+        theme: 'theme-paris',
+        updatedAt: new Date().toISOString(),
+        updatedBy: state.authorName,
+        days: parsed.days.map((d, idx) => ({
+          id: uid('day'),
+          date: d.date || '',
+          startTime: '',
+          endTime: '',
+          title: d.title || `第 ${idx + 1} 天`,
+          summary: '',
+          items: d.items.sort((a, b) => String(a.time).localeCompare(String(b.time)))
+        }))
+      };
+      state.trips.unshift(newTrip);
+      state.activeTripId = newTrip.id;
+      state.activeDayId = 'all';
+      updateUrlParams(newTrip.id);
+      closeModal('textImportModal');
+      await persistActiveTrip(`已导入并创建新行程（共 ${parsed.totalItems} 项）`);
+      return;
+    }
+
+    if (mode === 'day') {
+      const targetDayId = $('textImportTargetDaySelect').value;
+      const targetDay = trip.days.find((d) => d.id === targetDayId) || trip.days[0];
+      if (!targetDay) return;
+      const allItems = parsed.days.flatMap((d) => d.items);
+      targetDay.items = targetDay.items || [];
+      targetDay.items.push(...allItems);
+      targetDay.items.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+      state.activeDayId = targetDay.id;
+      closeModal('textImportModal');
+      await persistActiveTrip(`已导入 ${allItems.length} 条行程到「${targetDay.title}」`);
+      return;
+    }
+
+    // mode === 'merge': match by dayNumber or date, otherwise append as new day
+    trip.days = trip.days || [];
+    for (const parsedDay of parsed.days) {
+      let target = null;
+      if (parsedDay.dayNumber && parsedDay.dayNumber >= 1 && parsedDay.dayNumber <= trip.days.length) {
+        target = trip.days[parsedDay.dayNumber - 1];
+      } else if (parsedDay.date) {
+        target = trip.days.find((d) => d.date === parsedDay.date);
+      }
+
+      if (target) {
+        if (parsedDay.title && /^第\s*\d+\s*天/.test(target.title || '')) {
+          target.title = parsedDay.title;
+        }
+        target.items = target.items || [];
+        target.items.push(...parsedDay.items);
+        target.items.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+      } else {
+        const lastDay = trip.days[trip.days.length - 1];
+        const autoDate = parsedDay.date || (lastDay && lastDay.date ? nextDateString(lastDay.date) : '');
+        trip.days.push({
+          id: uid('day'),
+          date: autoDate,
+          startTime: '',
+          endTime: '',
+          title: parsedDay.title || `第 ${trip.days.length + 1} 天`,
+          summary: '',
+          items: parsedDay.items.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
+        });
+      }
+    }
+
+    closeModal('textImportModal');
+    await persistActiveTrip(`已按天合并导入 ${parsed.totalItems} 条行程`);
+  }
+
   // ---------- Action Handlers ----------
   async function handleToggleStopStatus(dayId, stopId) {
     if (state.readOnly) return;
@@ -1233,10 +1685,29 @@
     });
 
     $('syncStatusBtn').addEventListener('click', () => openShareModal('cloudSyncTab'));
+    $('textImportBtn').addEventListener('click', openTextImportModal);
     $('shareBtn').addEventListener('click', () => openShareModal('shareLinkTab'));
     $('editTripBtn').addEventListener('click', () => openTripModal('edit'));
     $('printBtn').addEventListener('click', () => window.print());
     $('addDayBtn').addEventListener('click', () => openDayModal(null));
+
+    $('textImportInput').addEventListener('input', renderTextImportPreview);
+    $('textImportModeSelect').addEventListener('change', () => {
+      $('textImportModeSelect').dataset.userChanged = '1';
+      updateTextImportModeUi();
+    });
+    $('fillImportSampleBtn').addEventListener('click', () => {
+      $('textImportInput').value = [
+        'Day 2 12/31 澳门一日游',
+        '09:00 拱北口岸过关',
+        '10:30-12:00 大三巴牌坊 & 恋爱巷',
+        '12:30 官也街吃猪扒包、蛋挞 ¥80 备注：试试安德鲁蛋挞',
+        '15:30 威尼斯人、伦敦人拍照（打车）',
+        '20:00 返程回珠海酒店（打车）'
+      ].join('\n');
+      renderTextImportPreview();
+    });
+    $('textImportForm').addEventListener('submit', handleTextImportSubmit);
 
     $('fabAddStopBtn').addEventListener('click', () => {
       const targetDay = state.activeDayId !== 'all' ? state.activeDayId : getActiveTrip()?.days?.[0]?.id;

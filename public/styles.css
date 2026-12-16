@@ -2459,3 +2459,80 @@ a {
     bottom: 16px;
   }
 }
+
+/* ==========================================================================
+   Text Quick Import Modal (v9)
+   ========================================================================== */
+
+.import-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.import-tip-text {
+  line-height: 1.45;
+}
+
+.import-preview-box {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  padding: 10px 12px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.import-preview-empty {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  text-align: center;
+  padding: 8px 0;
+}
+
+.import-preview-summary {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sage);
+  margin-bottom: 8px;
+}
+
+.import-preview-day {
+  margin-bottom: 8px;
+}
+
+.import-preview-day:last-child {
+  margin-bottom: 0;
+}
+
+.import-preview-day-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.import-preview-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12.5px;
+  border-top: 1px dashed rgba(216, 203, 184, 0.55);
+}
+
+.import-preview-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  min-width: 42px;
+}
+
+.import-preview-meta {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
