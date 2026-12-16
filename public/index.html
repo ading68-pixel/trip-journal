@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旅途手账 · TripJournal — 共享旅游行程规划</title>
+  <meta name="description" content="清新旅行手账风的多人协作旅游规划网页，按天记录行程、交通、美食与住宿，分享链接即可共同查看和编辑。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23D96B43'/%3E%3Cpath d='M16 34l32-14-10 30-8-11-14-5z' fill='%23FFFBF5'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
+</head>
+<body>
+  <!-- Top Sticky Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a class="brand" href="./" id="brandLink" title="回到顶部">
+          <span class="brand-text">旅途手账</span>
+        </a>
+
+        <div class="trip-switcher" id="tripSwitcher">
+          <button class="trip-switcher-btn" id="tripSwitcherBtn" type="button" aria-haspopup="true" aria-expanded="false">
+            <span class="trip-switcher-label" id="tripSwitcherLabel">加载行程中...</span>
+            <span class="chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="trip-dropdown hidden" id="tripDropdown" role="menu">
+            <div class="trip-dropdown-header">
+              <span>所有旅行计划</span>
+              <button class="btn-text-accent" id="createTripFromMenuBtn" type="button">+ 新建行程</button>
+            </div>
+            <div class="trip-dropdown-list" id="tripDropdownList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="sync-pill" id="syncStatusBtn" type="button" title="查看协作与云端同步状态">
+          <span class="sync-dot" id="syncDot"></span>
+          <span class="sync-text" id="syncText">连接中</span>
+        </button>
+
+        <button class="author-pill" id="authorBtn" type="button" title="设置你的旅伴昵称">
+          <span id="authorNameLabel">旅伴</span>
+        </button>
+
+        <button class="btn btn-primary btn-xs" id="shareBtn" type="button">
+          <span>分享</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Read-only Banner (shown only when ?mode=view) -->
+  <div class="readonly-banner hidden" id="readonlyBanner">
+    <span>当前为只读浏览模式</span>
+    <button class="btn-link" id="enableEditModeBtn" type="button">切换为共同编辑</button>
+  </div>
+
+  <!-- Main Content -->
+  <main class="page-container">
+    <!-- Hero Journal Cover -->
+    <section class="cover-card theme-kyoto" id="coverCard">
+      <div class="cover-top-row">
+        <div class="cover-badges">
+          <span class="cover-badge" id="coverDestination">目的地</span>
+          <span class="cover-badge" id="coverDates">日期未定</span>
+        </div>
+        <div class="cover-actions">
+          <button class="btn-glass" id="editTripBtn" type="button">编辑</button>
+          <button class="btn-glass" id="printBtn" type="button" title="打印或另存为 PDF">打印</button>
+        </div>
+      </div>
+
+      <div class="cover-body">
+        <h1 class="cover-title" id="coverTitle">加载中...</h1>
+        <p class="cover-subtitle" id="coverSubtitle"></p>
+      </div>
+
+      <div class="cover-footer">
+        <div class="cover-stats" id="coverStats"></div>
+        <div class="cover-updated" id="coverUpdated"></div>
+      </div>
+    </section>
+
+    <!-- Sticky Day Bar & Collapsible Filters -->
+    <section class="controls-bar" aria-label="日程导航与筛选">
+      <div class="day-tabs-row">
+        <div class="day-tabs-wrap">
+          <div class="day-tabs" id="dayTabs" role="tablist"></div>
+          <button class="day-tab day-tab-add" id="addDayBtn" type="button">+ 天</button>
+        </div>
+        <button class="filter-toggle-btn" id="filterToggleBtn" type="button" aria-expanded="false">筛选</button>
+      </div>
+
+      <div class="filter-row hidden" id="filterPanel">
+        <div class="category-chips" id="categoryChips"></div>
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="搜索地点、交通或备注..." aria-label="搜索行程" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Timeline Content -->
+    <section class="days-container" id="daysContainer" aria-live="polite"></section>
+  </main>
+
+  <!-- Floating Quick Add Button on Mobile -->
+  <button class="fab-add" id="fabAddStopBtn" type="button" aria-label="添加行程节点" title="添加行程节点">
+    <span>+</span>
+  </button>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <p>旅途手账 · TripJournal — 愿每一段奔赴都被温柔记录</p>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- MODAL 1: Add / Edit Itinerary Stop -->
+  <div class="modal-backdrop hidden" id="stopModal" role="dialog" aria-modal="true" aria-labelledby="stopModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="stopModalTitle">添加行程节点</h2>
+        <button class="modal-close" type="button" data-close-modal="stopModal" aria-label="关闭">&times;</button>
+      </div>
+      <form id="stopForm" class="modal-form">
+        <input type="hidden" id="stopIdInput" />
+
+        <div class="form-row form-row-2">
+          <label class="field">
+            <span>所属日期</span>
+            <select id="stopDaySelect" required></select>
+          </label>
+          <label class="field">
+            <span>预计时长（可选，填结束时间可自动算）</span>
+            <input type="text" id="stopDurationInput" placeholder="如：约2小时" maxlength="24" />
+          </label>
+        </div>
+
+        <div class="form-row form-row-2">
+          <label class="field">
+            <span>开始时间 <em>*</em></span>
+            <div class="picker-input-wrap">
+              <input type="text" id="stopTimeInput" data-time-picker value="09:30" placeholder="09:30" maxlength="5" autocomplete="off" required />
+              <button class="picker-trigger-btn" type="button" data-open-time="stopTimeInput" aria-label="选择开始时间">🕒</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>结束时间（可选）</span>
+            <div class="picker-input-wrap">
+              <input type="text" id="stopEndTimeInput" data-time-picker placeholder="例如：11:30" maxlength="5" autocomplete="off" />
+              <button class="picker-trigger-btn" type="button" data-open-time="stopEndTimeInput" aria-label="选择结束时间">🕒</button>
+            </div>
+          </label>
+        </div>
+
+        <div class="field">
+          <span>行程类型</span>
+          <div class="category-picker" id="stopCategoryPicker"></div>
+        </div>
+
+        <div class="form-row form-row-2">
+          <label class="field">
+            <span>行程标题 <em>*</em></span>
+            <input type="text" id="stopTitleInput" placeholder="例如：清水寺 & 二年坂漫步" required maxlength="80" />
+          </label>
+          <label class="field">
+            <span>状态</span>
+            <select id="stopStatusSelect">
+              <option value="planned">计划中</option>
+              <option value="booked">已预订</option>
+              <option value="done">已打卡</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row form-row-2">
+          <label class="field">
+            <span>地点 / 地址</span>
+            <input type="text" id="stopLocationInput" placeholder="例如：京都市东山区清水1丁目294" maxlength="120" />
+          </label>
+          <label class="field">
+            <span>预估花费（可选，单位 ¥）</span>
+            <input type="number" id="stopCostInput" placeholder="例如：120" min="0" step="1" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>交通方式</span>
+          <input type="text" id="stopTransportInput" placeholder="例如：乘京都市巴士 207 路至五条坂下车，步行 8 分钟" maxlength="160" />
+        </label>
+
+        <label class="field">
+          <span>餐饮 / 住宿 / 预订信息（可选）</span>
+          <input type="text" id="stopDetailInput" placeholder="例如：需提前在官网购票 / 人均 ¥150 / 入住时间 15:00" maxlength="160" />
+        </label>
+
+        <label class="field">
+          <span>手账备注 & 贴士</span>
+          <textarea id="stopNotesInput" rows="3" placeholder="记录必吃菜品、拍照机位、避坑提醒、同行分工..."></textarea>
+        </label>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="stopModal">取消</button>
+          <button class="btn btn-primary" type="submit">保存行程</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Add / Edit Day -->
+  <div class="modal-backdrop hidden" id="dayModal" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="dayModalTitle">编辑当天信息</h2>
+        <button class="modal-close" type="button" data-close-modal="dayModal" aria-label="关闭">&times;</button>
+      </div>
+      <form id="dayForm" class="modal-form">
+        <input type="hidden" id="dayIdInput" />
+        <label class="field">
+          <span>日期（可选，点击选日历或直接输入）</span>
+          <div class="picker-input-wrap">
+            <input type="text" id="dayDateInput" data-date-picker placeholder="例如：2026-12-30" maxlength="10" autocomplete="off" />
+            <button class="picker-trigger-btn" type="button" data-open-date="dayDateInput" aria-label="打开日历">📅</button>
+          </div>
+        </label>
+        <div class="form-row form-row-2">
+          <label class="field">
+            <span>当天开始时间（可选）</span>
+            <div class="picker-input-wrap">
+              <input type="text" id="dayStartTimeInput" data-time-picker placeholder="例如：08:30" maxlength="5" autocomplete="off" />
+              <button class="picker-trigger-btn" type="button" data-open-time="dayStartTimeInput" aria-label="选择开始时间">🕒</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>当天结束时间（可选）</span>
+            <div class="picker-input-wrap">
+              <input type="text" id="dayEndTimeInput" data-time-picker placeholder="例如：21:00" maxlength="5" autocomplete="off" />
+              <button class="picker-trigger-btn" type="button" data-open-time="dayEndTimeInput" aria-label="选择结束时间">🕒</button>
+            </div>
+          </label>
+        </div>
+        <label class="field">
+          <span>当天主题 <em>*</em></span>
+          <input type="text" id="dayTitleInput" placeholder="例如：初见古都 · 东山古街与鸭川暮色" required maxlength="80" />
+        </label>
+        <label class="field">
+          <span>当日备忘 / 天气 / 穿搭提示</span>
+          <textarea id="daySummaryInput" rows="2" placeholder="例如：晴 22°C，全天步行较多建议穿运动鞋"></textarea>
+        </label>
+        <div class="modal-footer modal-footer-split">
+          <button class="btn btn-danger-ghost hidden" id="deleteDayBtn" type="button">删除这一天</button>
+          <div class="modal-footer-right">
+            <button class="btn btn-ghost" type="button" data-close-modal="dayModal">取消</button>
+            <button class="btn btn-primary" type="submit">保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Create / Edit Trip Cover -->
+  <div class="modal-backdrop hidden" id="tripModal" role="dialog" aria-modal="true" aria-labelledby="tripModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="tripModalTitle">编辑旅行封面</h2>
+        <button class="modal-close" type="button" data-close-modal="tripModal" aria-label="关闭">&times;</button>
+      </div>
+      <form id="tripForm" class="modal-form">
+        <input type="hidden" id="tripModeInput" value="edit" />
+        <label class="field">
+          <span>旅行标题 <em>*</em></span>
+          <input type="text" id="tripTitleInput" placeholder="例如：京都 · 大阪三日慢游手账" required maxlength="60" />
+        </label>
+        <label class="field">
+          <span>目的地</span>
+          <input type="text" id="tripDestinationInput" placeholder="例如：日本 · 京都 & 大阪" maxlength="60" />
+        </label>
+        <div class="form-row form-row-2">
+          <label class="field">
+            <span>出发日期</span>
+            <div class="picker-input-wrap">
+              <input type="text" id="tripStartDateInput" data-date-picker placeholder="选择出发日期" maxlength="10" autocomplete="off" />
+              <button class="picker-trigger-btn" type="button" data-open-date="tripStartDateInput" aria-label="选择出发日期">📅</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>返程日期</span>
+            <div class="picker-input-wrap">
+              <input type="text" id="tripEndDateInput" data-date-picker placeholder="选择返程日期" maxlength="10" autocomplete="off" />
+              <button class="picker-trigger-btn" type="button" data-open-date="tripEndDateInput" aria-label="选择返程日期">📅</button>
+            </div>
+          </label>
+        </div>
+        <label class="checkbox-field" id="syncDayDatesWrap">
+          <input type="checkbox" id="syncDayDatesCheckbox" checked />
+          <span>按出发日期自动顺延更新每天的日程日期</span>
+        </label>
+        <label class="field">
+          <span>旅行寄语 / 简介</span>
+          <textarea id="tripSubtitleInput" rows="2" placeholder="写一句这次旅行的心情或主题吧..."></textarea>
+        </label>
+        <div class="field">
+          <span>手账封面配色</span>
+          <div class="theme-picker" id="themePicker"></div>
+        </div>
+        <div class="modal-footer modal-footer-split">
+          <button class="btn btn-danger-ghost hidden" id="deleteTripBtn" type="button">删除此行程</button>
+          <div class="modal-footer-right">
+            <button class="btn btn-ghost" type="button" data-close-modal="tripModal">取消</button>
+            <button class="btn btn-primary" type="submit">保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Share & Cloud Sync -->
+  <div class="modal-backdrop hidden" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="shareModalTitle">分享与多人在线协作</h2>
+        <button class="modal-close" type="button" data-close-modal="shareModal" aria-label="关闭">&times;</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button class="modal-tab active" type="button" data-tab="shareLinkTab">🔗 分享给旅伴</button>
+        <button class="modal-tab" type="button" data-tab="cloudSyncTab">☁️ 免费云端同步 (Supabase)</button>
+        <button class="modal-tab" type="button" data-tab="backupTab">📦 导入 / 导出备份</button>
+      </div>
+
+      <!-- Tab 1: Share Link -->
+      <div class="tab-panel" id="shareLinkTab">
+        <div class="info-callout" id="shareModeCallout"></div>
+
+        <div class="field">
+          <span>在线协作链接（打开即可查看和共同编辑）</span>
+          <div class="copy-row">
+            <input type="text" id="collabLinkInput" readonly />
+            <button class="btn btn-primary btn-sm" id="copyCollabLinkBtn" type="button">复制链接</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>只读浏览链接（适合发给只看不改的朋友）</span>
+          <div class="copy-row">
+            <input type="text" id="readonlyLinkInput" readonly />
+            <button class="btn btn-secondary btn-sm" id="copyReadonlyLinkBtn" type="button">复制只读</button>
+          </div>
+        </div>
+
+        <div class="divider-line"></div>
+
+        <div class="field">
+          <span>免服务器快照链接（把整份行程打包进链接，纯静态网页也能直接打开看）</span>
+          <div class="copy-row">
+            <input type="text" id="snapshotLinkInput" readonly placeholder="点击右侧按钮生成当前行程快照链接" />
+            <button class="btn btn-secondary btn-sm" id="generateSnapshotBtn" type="button">生成并复制</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Cloud Sync (Supabase) -->
+      <div class="tab-panel hidden" id="cloudSyncTab">
+        <div class="info-callout">
+          <strong>想让全世界的朋友随时打开网址就能一起编辑？</strong><br />
+          把网页免费部署到 <b>Vercel / GitHub Pages / Cloudflare Pages</b>，再绑定一个免费的 <b>Supabase</b> 数据库，即可实现零成本、永久在线的实时多人协作！
+        </div>
+
+        <form id="cloudConfigForm" class="modal-form compact">
+          <label class="field">
+            <span>Supabase Project URL</span>
+            <input type="url" id="supabaseUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+          </label>
+          <label class="field">
+            <span>Supabase Anon Public Key</span>
+            <input type="text" id="supabaseKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." />
+          </label>
+          <div class="cloud-actions-row">
+            <button class="btn btn-primary btn-sm" type="submit">连接并同步到云端</button>
+            <button class="btn btn-ghost btn-sm" id="disconnectCloudBtn" type="button">断开云端配置</button>
+          </div>
+        </form>
+
+        <details class="setup-guide">
+          <summary>📖 3分钟免费配置指南（点击展开 + 复制建表 SQL）</summary>
+          <ol>
+            <li>前往 <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> 免费注册并创建一个新项目。</li>
+            <li>进入左侧 <b>SQL Editor</b>，粘贴下方建表 SQL 并点击 <b>Run</b>。</li>
+            <li>进入 <b>Project Settings → API</b>，复制 <b>Project URL</b> 和 <b>anon public key</b> 填到上方（或写入 <code>public/config.js</code> 后一起部署，这样所有人打开网页无需手动填写即可直接协作！）。</li>
+          </ol>
+          <div class="sql-box-wrap">
+            <pre id="sqlPreview" class="sql-preview">create table if not exists public.trips (
+  id text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by text default '旅伴'
+);
+alter table public.trips enable row level security;
+create policy "Allow public read trips" on public.trips for select using (true);
+create policy "Allow public insert trips" on public.trips for insert with check (true);
+create policy "Allow public update trips" on public.trips for update using (true) with check (true);
+create policy "Allow public delete trips" on public.trips for delete using (true);</pre>
+            <button class="btn btn-secondary btn-sm" id="copySqlBtn" type="button">复制建表 SQL</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- Tab 3: Backup -->
+      <div class="tab-panel hidden" id="backupTab">
+        <div class="backup-grid">
+          <div class="backup-card">
+            <h3>📤 导出当前行程</h3>
+            <p>保存为 JSON 文件，方便本地留档或发给朋友导入。</p>
+            <button class="btn btn-secondary btn-sm" id="exportJsonBtn" type="button">下载 JSON 文件</button>
+          </div>
+          <div class="backup-card">
+            <h3>📥 导入行程文件</h3>
+            <p>选择一个导出的 JSON 行程文件，自动加入你的行程列表。</p>
+            <label class="btn btn-secondary btn-sm file-btn">
+              <span>选择 JSON 文件</span>
+              <input type="file" id="importJsonInput" accept="application/json,.json" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Author Nickname -->
+  <div class="modal-backdrop hidden" id="authorModal" role="dialog" aria-modal="true" aria-labelledby="authorModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="authorModalTitle">设置旅伴昵称</h2>
+        <button class="modal-close" type="button" data-close-modal="authorModal" aria-label="关闭">&times;</button>
+      </div>
+      <form id="authorForm" class="modal-form">
+        <label class="field">
+          <span>你的称呼（编辑行程时会展示给同行人）</span>
+          <input type="text" id="authorNicknameInput" placeholder="例如：小王 / 阿林 / 队长" required maxlength="20" />
+        </label>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="authorModal">取消</button>
+          <button class="btn btn-primary" type="submit">保存昵称</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Date & Time Picker Popovers (works reliably in all browsers & WebViews) -->
+  <div class="picker-popover hidden" id="datePickerPopover" role="dialog" aria-label="选择日期"></div>
+  <div class="picker-popover picker-popover-time hidden" id="timePickerPopover" role="dialog" aria-label="选择时间"></div>
+
+  <script src="./config.js?v=8"></script>
+  <script src="./default-data.js?v=8"></script>
+  <script src="./storage.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
+</body>
+</html>

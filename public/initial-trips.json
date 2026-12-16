@@ -1,0 +1,236 @@
+{
+  "trips": [
+    {
+      "id": "trip-mxpll3i6-81rf",
+      "title": "港澳行",
+      "destination": "南京-珠海-澳门-香港-南京",
+      "startDate": "2026-12-30",
+      "endDate": "2027-01-02",
+      "subtitle": "祝大家愉快",
+      "theme": "theme-paris",
+      "updatedAt": "2026-12-16T06:20:29.340Z",
+      "updatedBy": "旅伴",
+      "days": [
+        {
+          "id": "day-mxpll3i6-n36h",
+          "date": "2026-12-30",
+          "title": "南京禄口机场-珠海金湾",
+          "summary": "",
+          "items": [
+            {
+              "id": "stop-mxpo86ms-5beq",
+              "time": "18:05",
+              "endTime": "07:15",
+              "duration": "",
+              "category": "transport",
+              "title": "小龙湾-禄口机场T2",
+              "status": "planned",
+              "location": "",
+              "cost": 0,
+              "transport": "顺风车",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxpo6f39-toaz",
+              "time": "20:30",
+              "endTime": "11:00",
+              "duration": "",
+              "category": "transport",
+              "title": "禄口-金湾",
+              "status": "planned",
+              "location": "",
+              "cost": 0,
+              "transport": "飞机",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxpobcn7-r9j8",
+              "time": "23:30",
+              "endTime": "23:55",
+              "duration": "",
+              "category": "stay",
+              "title": "金湾-酒店",
+              "status": "planned",
+              "location": "珠海L酒店（拱北口岸高铁站店）",
+              "cost": 0,
+              "transport": "打车",
+              "detail": "",
+              "notes": ""
+            }
+          ],
+          "startTime": "",
+          "endTime": ""
+        },
+        {
+          "id": "day-mxpll3i6-szf1",
+          "date": "2026-12-31",
+          "title": "第 2 天漫游",
+          "summary": "",
+          "items": []
+        },
+        {
+          "id": "day-mxpll3i6-l7yg",
+          "date": "2027-01-01",
+          "title": "第 3 天珠海-深圳漫游",
+          "summary": "",
+          "items": [
+            {
+              "id": "stop-mxpqm9cm-5vvf",
+              "time": "12:00",
+              "endTime": "",
+              "duration": "2小时",
+              "category": "transport",
+              "title": "珠海-深圳",
+              "status": "planned",
+              "location": "",
+              "cost": 0,
+              "transport": "船",
+              "detail": "",
+              "notes": ""
+            }
+          ],
+          "startTime": "",
+          "endTime": ""
+        },
+        {
+          "id": "day-mxpll3i6-vnb7",
+          "date": "2027-01-02",
+          "title": "香港漫游",
+          "summary": "",
+          "items": [
+            {
+              "id": "stop-mxpohald-h60k",
+              "time": "08:00",
+              "endTime": "",
+              "duration": "",
+              "category": "sight",
+              "title": "西九龙口岸过关",
+              "status": "planned",
+              "location": "西九龙口岸",
+              "cost": 0,
+              "transport": "",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxpoivib-n6zk",
+              "time": "09:00",
+              "endTime": "",
+              "duration": "3分钟",
+              "category": "sight",
+              "title": "尖沙咀",
+              "status": "planned",
+              "location": "尖沙咀",
+              "cost": 0,
+              "transport": "地铁 屯马线（柯士甸C口-尖东L3出口）1站",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxpojyv3-3o2l",
+              "time": "11:30",
+              "endTime": "",
+              "duration": "",
+              "category": "food",
+              "title": "中环吃午饭",
+              "status": "planned",
+              "location": "尖沙咀码头",
+              "cost": 0,
+              "transport": "天星小轮/地铁荃湾线（尖沙咀站-中环站）2站",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxpolxga-pmod",
+              "time": "12:30",
+              "endTime": "",
+              "duration": "",
+              "category": "sight",
+              "title": "中环半山扶梯、大馆、摩天轮",
+              "status": "planned",
+              "location": "",
+              "cost": 0,
+              "transport": "",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxppej27-lvoi",
+              "time": "16:00",
+              "endTime": "",
+              "duration": "",
+              "category": "sight",
+              "title": "到中环天星码头坐落日飞车",
+              "status": "planned",
+              "location": "中环天星码头",
+              "cost": 0,
+              "transport": "地铁",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxponnzf-3rx4",
+              "time": "17:05",
+              "endTime": "18:30",
+              "duration": "",
+              "category": "sight",
+              "title": "落日飞车",
+              "status": "planned",
+              "location": "中环天星码头 17:05 的头班车",
+              "cost": 48,
+              "transport": "",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxpot02u-uj4x",
+              "time": "18:30",
+              "endTime": "",
+              "duration": "",
+              "category": "transport",
+              "title": "（福田口岸）过关",
+              "status": "planned",
+              "location": "福田口岸",
+              "cost": 0,
+              "transport": "地铁 香港中环站-福田口岸站（荃湾线-东铁线）",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxpopcjd-wp5u",
+              "time": "19:30",
+              "endTime": "",
+              "duration": "1小时",
+              "category": "sight",
+              "title": "深圳宝安机场T3",
+              "status": "planned",
+              "location": "深圳宝安机场T3",
+              "cost": 0,
+              "transport": "地铁  4号线福田口岸站-1号线会展中心-11号线车公庙-机场",
+              "detail": "",
+              "notes": ""
+            },
+            {
+              "id": "stop-mxpq33m0-jv7y",
+              "time": "23:25",
+              "endTime": "01:40",
+              "duration": "",
+              "category": "transport",
+              "title": "宝安-禄口机场",
+              "status": "planned",
+              "location": "",
+              "cost": 0,
+              "transport": "",
+              "detail": "",
+              "notes": ""
+            }
+          ],
+          "startTime": "",
+          "endTime": ""
+        }
+      ]
+    }
+  ]
+}
