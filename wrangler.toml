@@ -1,9 +1,7 @@
-name = "trip-journal-planner"
+name = "trip-journal"
 compatibility_date = "2026-12-01"
 pages_build_output_dir = "public"
 
-# 如果使用 Wrangler CLI 部署并开启 Cloudflare KV 多人实时共享，
-# 请先在 Cloudflare 创建一个 KV 命名空间，再取消下方注释并填入你的 id：
-# [[kv_namespaces]]
-# binding = "TRIPS_KV"
-# id = "替换为你的KV命名空间ID"
+[[kv_namespaces]]
+binding = "TRIPS_KV"
+id = "35b7e87f1eb14744913e9a06218caf4b"
